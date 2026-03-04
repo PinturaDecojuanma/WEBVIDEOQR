@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EsquemaScan AI - YouTube Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --youtube: #ff0000;
+            --text-main: #1e293b;
+            --text-light: #64748b;
+            --bg-glass: rgba(255, 255, 255, 0.9);
+            --card-glass: rgba(255, 255, 255, 0.95);
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #f8fafc;
+            background-image: url('https://image.qwenlm.ai/public_source/fb28c734-c342-4423-9e82-ffddbf3d6ce9/19fc6c322-1077-40ec-9e75-e8f7c792e881.png');
+            background-size: cover;
+            background-attachment: fixed;
+            background-position: center;
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .overlay {
+            background: rgba(248, 250, 252, 0.7);
+            backdrop-filter: blur(10px);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 1200px; margin: auto; }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            margin-bottom: 30px;
+            background: var(--bg-glass);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        h1 { margin: 0; font-size: 2.5rem; color: var(--text-main); letter-spacing: -1px; }
+        h1 span { color: var(--primary); }
+        .subtitle { color: var(--text-light); margin-top: 10px; font-size: 1.1rem; }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 30px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard { grid-template-columns: 1fr; }
+        }
+
+        .video-wrapper {
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            position: relative;
+            aspect-ratio: 16/9;
+        }
+
+        video { width: 100%; height: 100%; object-fit: contain; }
+        
+        #youtube-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none;
+        }
+
+        .sidebar {
+            background: var(--card-glass);
+            padding: 30px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(12px);
+        }
+
+        h3 { margin-top: 0; margin-bottom: 20px; font-size: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+
+        .control-group { margin-bottom: 25px; }
+        .control-label { display: block; font-weight: 600; margin-bottom: 10px; color: var(--text-main); }
+
+        .tab-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-btn.active {
+            border-color: var(--primary);
+            background: #eef2ff;
+            color: var(--primary);
+        }
+
+        .tab-btn.youtube.active {
+            border-color: var(--youtube);
+            background: #fef2f2;
+            color: var(--youtube);
+        }
+
+        .input-section { display: none; }
+        .input-section.active { display: block; }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .btn-file {
+            border: 2px dashed #cbd5e1;
+            color: var(--text-light);
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            width: 100%;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            box-sizing: border-box;
+        }
+
+        .btn-file:hover { border-color: var(--primary); color: var(--primary); background: #eef2ff; }
+        .file-input-wrapper input[type=file] {
+            position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+        }
+
+        .url-input-group { display: flex; flex-direction: column; gap: 10px; }
+        .url-input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            box-sizing: border-box;
+        }
+        .url-input:focus { outline: none; border-color: var(--primary); }
+
+        .btn-load {
+            padding: 14px 20px;
+            background: var(--youtube);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-load:hover { background: #cc0000; }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .toggle-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 5px; }
+
+        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc; transition: .4s; border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
+            background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        .btn-main {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); transform: translateY(-2px); }
+        .btn-success { background: var(--success); color: white; display: none; }
+        .btn-success:hover { background: #059669; transform: translateY(-2px); }
+        .btn:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; }
+
+        .progress-container {
+            margin-top: 20px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            height: 8px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #818cf8);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        #statusText { font-size: 0.9rem; text-align: center; margin-top: 8px; color: var(--text-light); font-weight: 500; }
+
+        .youtube-notice {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 0.85rem;
+            color: #92400e;
+            margin-top: 10px;
+            display: block;
+        }
+
+        .youtube-notice ol { margin: 10px 0 0 20px; padding: 0; }
+        .youtube-notice li { margin: 5px 0; }
+
+        .error-box {
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 0.9rem;
+            color: #991b1b;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .error-box.active { display: block; }
+
+        .success-box {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 0.9rem;
+            color: #065f46;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .success-box.active { display: block; }
+
+        .gallery-section { margin-top: 50px; }
+
+        .gallery-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: var(--bg-glass);
+            padding: 15px 25px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        .badge {
+            background: var(--primary);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+        }
+
+        .snap-card {
+            background: var(--card-glass);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.6);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        .snap-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+
+        .snap-card canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+        .card-actions { padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+
+        .name-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            box-sizing: border-box;
+            background: rgba(255,255,255,0.8);
+        }
+
+        .name-input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: var(--text-light);
+        }
+
+        .btn-delete {
+            background: transparent;
+            border: 1px solid #fee2e2;
+            color: var(--danger);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: 0.2s;
+        }
+
+        .btn-delete:hover { background: #fee2e2; }
+
+        #processingCanvas, #captureCanvas { display: none; }
+
+        .source-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .source-local { background: #dbeafe; color: #1e40af; }
+        .source-youtube { background: #fef2f2; color: #991b1b; }
+
+        .video-info {
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .video-info.active { display: block; }
+        .video-info h4 { margin: 0 0 10px 0; font-size: 0.95rem; }
+        .video-info p { margin: 5px 0; font-size: 0.85rem; color: var(--text-light); }
+
+        .method-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .method-btn {
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            text-align: left;
+        }
+
+        .method-btn:hover { border-color: var(--primary); background: #f8fafc; }
+        .method-btn.selected { border-color: var(--primary); background: #eef2ff; }
+        .method-btn small { display: block; font-weight: normal; color: var(--text-light); margin-top: 4px; }
+
+        .duration-input {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .duration-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .hidden { display: none !important; }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .console-clean {
+            /* Suppress console warnings */
+        }
+    </style>
+</head>
+<body>
+
+<div class="overlay">
+    <div class="container">
+        <header>
+            <h1>EsquemaScan <span>AI</span></h1>
+            <p class="subtitle">Transforma videos locales o de YouTube en apuntes visuales perfectos.</p>
+        </header>
+
+        <div class="dashboard">
+            <div class="video-wrapper">
+                <video id="videoPlayer" controls playsinline style="display: block;"></video>
+                <iframe id="youtube-frame" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            </div>
+
+            <div class="sidebar">
+                <h3>📁 Fuente de Video</h3>
+
+                <div class="tab-container">
+                    <button class="tab-btn active" onclick="app.switchTab('local')">
+                        💻 Archivo Local
+                    </button>
+                    <button class="tab-btn youtube" onclick="app.switchTab('youtube')">
+                        ▶️ YouTube
+                    </button>
+                </div>
+
+                <div id="localSection" class="input-section active">
+                    <div class="file-input-wrapper">
+                        <div class="btn-file" id="fileNameDisplay">📂 Seleccionar Archivo de Video</div>
+                        <input type="file" id="videoInput" accept="video/*">
+                    </div>
+                </div>
+
+                <div id="youtubeSection" class="input-section">
+                    <div class="url-input-group">
+                        <input type="text" class="url-input" id="youtubeUrl" placeholder="Ej: https://www.youtube.com/watch?v=VIDEO_ID">
+                        <button class="btn-load" id="btnLoadYoutube" onclick="app.validateYouTube()">
+                            <span>✅ Validar Video</span>
+                        </button>
+                    </div>
+                    
+                    <div class="error-box" id="errorBox">
+                        <strong>⚠️ Error:</strong>
+                        <span id="errorMessage"></span>
+                    </div>
+
+                    <div class="success-box" id="successBox">
+                        <strong>✅ Video válido:</strong>
+                        <span id="successMessage"></span>
+                    </div>
+
+                    <div class="video-info" id="videoInfo">
+                        <h4>📹 Método de Captura</h4>
+                        <p style="margin-bottom: 15px;">Selecciona cómo quieres capturar el video:</p>
+                        
+                        <div class="method-selector">
+                            <div class="method-btn selected" onclick="app.selectMethod('screen')">
+                                🖥️ Captura de Pantalla (Recomendado)
+                                <small>Abre YouTube en otra pestaña y comparte esa ventana. Funciona con TODOS los videos.</small>
+                            </div>
+                        </div>
+
+                        <div class="duration-input" id="durationInput">
+                            <label style="font-weight: 600; font-size: 0.85rem;">Duración (min):</label>
+                            <input type="number" id="videoDuration" value="10" min="1" max="180">
+                        </div>
+                    </div>
+
+                    <div class="youtube-notice">
+                        <strong>⚠️ Importante para YouTube:</strong>
+                        <ol>
+                            <li>Pega el enlace completo del video de YouTube</li>
+                            <li>Valida que el enlace es correcto</li>
+                            <li>Para "Captura de Pantalla": abre el video en otra pestaña primero</li>
+                            <li>El video debe ser público o no listado</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 25px;">⚙️ Configuración</h3>
+
+                <div class="control-group">
+                    <div class="toggle-row">
+                        <div>
+                            <div style="font-weight: 600;">✨ Auto-Mejorar</div>
+                            <div class="toggle-desc">Aumenta contraste y escala de grises.</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="autoEnhance" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div>
+                            <div style="font-weight: 600;">⚡ Modo Rápido</div>
+                            <div class="toggle-desc">Muestreo de píxeles (más veloz).</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="fastMode">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <button id="processBtn" class="btn-main btn-primary" disabled>
+                    <span>🚀 Iniciar Análisis</span>
+                </button>
+
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div id="statusText"></div>
+
+                <button id="downloadBtn" class="btn-main btn-success">
+                    <span>📦 Descargar ZIP</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="gallery-section">
+            <div class="gallery-header">
+                <h2 style="margin:0; font-size: 1.5rem;">📸 Resultados</h2>
+                <span class="badge" id="counter">0 Capturas</span>
+            </div>
+            <div id="gallery" class="gallery">
+                <div style="grid-column: 1/-1; text-align: center; color: #94a3b8; padding: 40px; border: 2px dashed #e2e8f0; border-radius: 12px;">
+                    Las capturas aparecerán aquí automáticamente tras el análisis.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<canvas id="processingCanvas"></canvas>
+<canvas id="captureCanvas"></canvas>
+
+<script>
+// Suppress console warnings for cleaner output
+const originalWarn = console.warn;
+console.warn = function(...args) {
+    if (args[0] && typeof args[0] === 'string' && 
+        (args[0].includes('Feature Policy') || args[0].includes('onMessage'))) {
+        return;
+    }
+    originalWarn.apply(console, args);
+};
+
+/**
+ * Procesamiento de Imagen
+ */
+class ImageProcessor {
+    static enhance(ctx, w, h) {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const contrast = 1.5;
+        const factor = (259 * (contrast * 256 + 255)) / (255 * (259 - contrast * 256));
+
+        for (let i = 0; i < d.length; i += 4) {
+            const gray = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+            const color = factor * (gray - 128) + 128;
+            d[i] = d[i+1] = d[i+2] = Math.max(0, Math.min(255, color));
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+
+    static compareDiff(data1, data2, width, height, isFastMode) {
+        let diff = 0;
+        let samples = 0;
+        const step = isFastMode ? 8 : 4;
+
+        for (let i = 0; i < data1.length; i += 4 * step) {
+            const rDiff = Math.abs(data1[i] - data2[i]);
+            if (rDiff > 20) diff++;
+            samples++;
+        }
+
+        return samples > 0 && (diff / samples) > 0.15;
+    }
+}
+
+/**
+ * Clase Snapshot
+ */
+class Snapshot {
+    constructor(id, canvas, time, source) {
+        this.id = id;
+        this.time = time;
+        this.sourceCanvas = canvas;
+        this.source = source;
+    }
+
+    renderCard() {
+        const div = document.createElement('div');
+        div.className = 'snap-card';
+        div.dataset.id = this.id;
+
+        const timeStr = new Date(this.time * 1000).toISOString().substr(14, 5);
+        const sourceBadge = this.source === 'youtube'
+            ? '<span class="source-badge source-youtube">▶️ YouTube</span>'
+            : '<span class="source-badge source-local">💻 Local</span>';
+
+        div.innerHTML = `
+            <div class="canvas-wrapper"></div>
+            <div class="card-actions">
+                ${sourceBadge}
+                <input type="text" class="name-input" value="Apunte_${timeStr}" placeholder="Nombre del archivo">
+                <div class="card-meta">
+                    <span>⏱ ${timeStr}</span>
+                    <button class="btn-delete" onclick="app.deleteSnapshot(${this.id})">🗑 Eliminar</button>
+                </div>
+            </div>
+        `;
+
+        const newCanvas = this.sourceCanvas.cloneNode(true);
+        div.querySelector('.canvas-wrapper').appendChild(newCanvas);
+        return div;
+    }
+}
+
+/**
+ * Aplicación Principal
+ */
+class App {
+    constructor() {
+        this.video = document.getElementById('videoPlayer');
+        this.youtubeFrame = document.getElementById('youtube-frame');
+        this.gallery = document.getElementById('gallery');
+        this.processBtn = document.getElementById('processBtn');
+        this.downloadBtn = document.getElementById('downloadBtn');
+        this.progressBar = document.getElementById('progressBar');
+        this.progressContainer = document.getElementById('progressContainer');
+        this.statusText = document.getElementById('statusText');
+        this.counter = document.getElementById('counter');
+        this.fileNameDisplay = document.getElementById('fileNameDisplay');
+        this.errorBox = document.getElementById('errorBox');
+        this.errorMessage = document.getElementById('errorMessage');
+        this.successBox = document.getElementById('successBox');
+        this.successMessage = document.getElementById('successMessage');
+        this.videoInfo = document.getElementById('videoInfo');
+
+        this.snapshots = [];
+        this.snapshotIdCounter = 0;
+        this.currentSource = 'local';
+        this.captureMethod = 'screen';
+        this.youtubeVideoId = null;
+        this.youtubeDuration = 10;
+        this.screenStream = null;
+
+        this.initListeners();
+    }
+
+    initListeners() {
+        document.getElementById('videoInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                this.fileNameDisplay.textContent = `📄 ${file.name}`;
+                this.fileNameDisplay.style.borderColor = 'var(--primary)';
+                this.fileNameDisplay.style.color = 'var(--primary)';
+                this.video.src = URL.createObjectURL(file);
+                this.currentSource = 'local';
+                this.processBtn.disabled = false;
+                this.resetGallery();
+                this.youtubeFrame.style.display = 'none';
+                this.video.style.display = 'block';
+                this.hideError();
+                this.hideSuccess();
+                this.videoInfo.classList.remove('active');
+            }
+        });
+
+        this.processBtn.addEventListener('click', () => this.startProcessing());
+        this.downloadBtn.addEventListener('click', () => this.downloadZip());
+
+        document.getElementById('youtubeUrl').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') this.validateYouTube();
+        });
+    }
+
+    switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.input-section').forEach(sec => sec.classList.remove('active'));
+
+        if (tab === 'local') {
+            document.querySelector('.tab-btn:first-child').classList.add('active');
+            document.getElementById('localSection').classList.add('active');
+        } else {
+            document.querySelector('.tab-btn.youtube').classList.add('active');
+            document.getElementById('youtubeSection').classList.add('active');
+        }
+    }
+
+    extractYouTubeId(url) {
+        if (!url) return null;
+        
+        const patterns = [
+            /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/)([^&\n?#]+)/,
+            /^([a-zA-Z0-9_-]{11})$/
+        ];
+
+        for (const pattern of patterns) {
+            const match = url.match(pattern);
+            if (match && match[1]) {
+                return match[1];
+            }
+        }
+        return null;
+    }
+
+    showError(message) {
+        this.errorMessage.textContent = message;
+        this.errorBox.classList.add('active');
+        this.successBox.classList.remove('active');
+        this.videoInfo.classList.remove('active');
+        this.processBtn.disabled = true;
+    }
+
+    showSuccess(message) {
+        this.successMessage.textContent = message;
+        this.successBox.classList.add('active');
+        this.errorBox.classList.remove('active');
+        this.videoInfo.classList.add('active');
+        this.processBtn.disabled = false;
+    }
+
+    hideError() {
+        this.errorBox.classList.remove('active');
+    }
+
+    hideSuccess() {
+        this.successBox.classList.remove('active');
+    }
+
+    selectMethod(method) {
+        this.captureMethod = method;
+        
+        document.querySelectorAll('.method-btn').forEach(btn => btn.classList.remove('selected'));
+        
+        if (method === 'screen') {
+            document.querySelector('.method-btn:first-child').classList.add('selected');
+        }
+    }
+
+    async validateYouTube() {
+        const url = document.getElementById('youtubeUrl').value.trim();
+        const videoId = this.extractYouTubeId(url);
+
+        this.hideError();
+        this.hideSuccess();
+
+        if (!videoId) {
+            this.showError('URL de YouTube no válida. Por favor, verifica el enlace e inténtalo de nuevo.');
+            return;
+        }
+
+        this.youtubeVideoId = videoId;
+        
+        try {
+            const response = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
+            
+            if (response.ok) {
+                const data = await response.json();
+                this.youtubeDuration = parseInt(document.getElementById('videoDuration').value) || 10;
+                this.showSuccess(`Video encontrado: "${data.title.substring(0, 50)}${data.title.length > 50 ? '...' : ''}"`);
+                this.selectMethod('screen');
+            } else {
+                this.youtubeDuration = parseInt(document.getElementById('videoDuration').value) || 10;
+                this.showSuccess(`Video ID: ${videoId} - Ingresa la duración manualmente`);
+                this.selectMethod('screen');
+            }
+        } catch (err) {
+            this.youtubeDuration = parseInt(document.getElementById('videoDuration').value) || 10;
+            this.showSuccess(`Video ID: ${videoId} - Ingresa la duración manualmente`);
+            this.selectMethod('screen');
+        }
+    }
+
+    resetGallery() {
+        this.snapshots = [];
+        this.gallery.innerHTML = `
+            <div style="grid-column: 1/-1; text-align: center; color: #94a3b8; padding: 40px; border: 2px dashed #e2e8f0; border-radius: 12px;">
+                Esperando análisis...
+            </div>`;
+        this.counter.textContent = "0 Capturas";
+        this.downloadBtn.style.display = 'none';
+    }
+
+    deleteSnapshot(id) {
+        const index = this.snapshots.findIndex(s => s.id === id);
+        if (index > -1) {
+            this.snapshots.splice(index, 1);
+            const card = document.querySelector(`.snap-card[data-id="${id}"]`);
+            if (card) card.remove();
+            this.updateCounter();
+            if (this.snapshots.length === 0) this.resetGallery();
+        }
+    }
+
+    updateCounter() {
+        this.counter.textContent = `${this.snapshots.length} Capturas`;
+        if (this.snapshots.length > 0) {
+            this.downloadBtn.style.display = 'flex';
+        }
+    }
+
+    async startProcessing() {
+        if (this.currentSource === 'local') {
+            await this.processLocalVideo();
+        } else {
+            await this.processYouTubeVideo();
+        }
+    }
+
+    async processLocalVideo() {
+        if (!this.video.src) return;
+
+        this.resetGallery();
+        this.processBtn.disabled = true;
+        this.processBtn.innerHTML = "⏳ Procesando...";
+        this.progressContainer.style.display = 'block';
+        this.statusText.textContent = "Iniciando motor de análisis...";
+
+        const isFastMode = document.getElementById('fastMode').checked;
+        const shouldEnhance = document.getElementById('autoEnhance').checked;
+
+        const scanCanvas = document.getElementById('processingCanvas');
+        const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+        const scanW = 160;
+        const scanH = 90;
+        scanCanvas.width = scanW;
+        scanCanvas.height = scanH;
+
+        let lastImageData = null;
+        const duration = this.video.duration;
+        const step = 1.5;
+
+        try {
+            for (let t = 0; t < duration; t += step) {
+                const percent = Math.min(100, (t / duration) * 100);
+                this.progressBar.style.width = `${percent}%`;
+                this.statusText.textContent = `Analizando segundo ${Math.floor(t)} de ${Math.floor(duration)}...`;
+
+                this.video.currentTime = t;
+                await new Promise(resolve => this.video.onseeked = resolve);
+
+                scanCtx.drawImage(this.video, 0, 0, scanW, scanH);
+                const currentImageData = scanCtx.getImageData(0, 0, scanW, scanH);
+
+                if (!lastImageData || ImageProcessor.compareDiff(lastImageData.data, currentImageData.data, scanW, scanH, isFastMode)) {
+                    this.captureLocalSnapshot(shouldEnhance);
+                }
+
+                lastImageData = currentImageData;
+                await new Promise(r => setTimeout(r, 10));
+            }
+
+            this.finishProcessing();
+        } catch (err) {
+            console.error(err);
+            this.statusText.textContent = "Error durante el procesamiento.";
+            this.processBtn.disabled = false;
+            this.processBtn.innerHTML = "🔄 Reintentar";
+        }
+    }
+
+    async processYouTubeVideo() {
+        if (!this.youtubeVideoId) {
+            this.showError('Por favor, valida un video de YouTube primero.');
+            return;
+        }
+
+        this.resetGallery();
+        this.processBtn.disabled = true;
+        this.progressContainer.style.display = 'block';
+
+        const shouldEnhance = document.getElementById('autoEnhance').checked;
+        const isFastMode = document.getElementById('fastMode').checked;
+        const durationSeconds = this.youtubeDuration * 60;
+
+        await this.processYouTubeScreenCapture(shouldEnhance, isFastMode, durationSeconds);
+    }
+
+    async processYouTubeScreenCapture(shouldEnhance, isFastMode, durationSeconds) {
+        try {
+            this.statusText.textContent = "🖥️ PASO 1: Abre el video de YouTube en otra pestaña";
+            this.statusText.style.color = 'var(--primary)';
+            this.processBtn.innerHTML = "⏳ Esperando captura...";
+
+            const youtubeUrl = `https://www.youtube.com/watch?v=${this.youtubeVideoId}`;
+            const openedWindow = window.open(youtubeUrl, '_blank', 'noopener,noreferrer');
+            
+            if (!openedWindow) {
+                this.showError('El navegador bloqueó la ventana emergente. Por favor, permite pop-ups para este sitio.');
+                this.processBtn.disabled = false;
+                this.processBtn.innerHTML = "🚀 Iniciar Análisis";
+                return;
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            this.statusText.textContent = "📺 PASO 2: Ahora comparte la pestaña/ventana del video";
+            
+            const stream = await navigator.mediaDevices.getDisplayMedia({
+                video: {
+                    displaySurface: 'browser',
+                    logicalSurface: true,
+                    cursor: 'never',
+                    frameRate: 30
+                },
+                audio: false,
+                preferCurrentTab: true
+            });
+
+            this.screenStream = stream;
+            const videoTrack = stream.getVideoTracks()[0];
+
+            const captureVideo = document.createElement('video');
+            captureVideo.srcObject = stream;
+            captureVideo.muted = true;
+            captureVideo.playsInline = true;
+            
+            await captureVideo.play();
+
+            await new Promise(resolve => {
+                if (captureVideo.readyState >= 2) {
+                    resolve();
+                } else {
+                    captureVideo.onloadeddata = resolve;
+                    setTimeout(resolve, 2000);
+                }
+            });
+
+            this.processBtn.innerHTML = "⏳ Analizando...";
+            this.statusText.textContent = "🎬 Analizando video...";
+            this.statusText.style.color = 'var(--text-light)';
+
+            const scanCanvas = document.getElementById('processingCanvas');
+            const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+            const scanW = 160;
+            const scanH = 90;
+            scanCanvas.width = scanW;
+            scanCanvas.height = scanH;
+
+            const captureCanvas = document.getElementById('captureCanvas');
+            const captureCtx = captureCanvas.getContext('2d');
+
+            let lastImageData = null;
+            const step = 2;
+            let currentTime = 0;
+
+            while (currentTime < durationSeconds) {
+                const percent = Math.min(100, (currentTime / durationSeconds) * 100);
+                this.progressBar.style.width = `${percent}%`;
+                this.statusText.textContent = `Analizando segundo ${Math.floor(currentTime)} de ${Math.floor(durationSeconds)}...`;
+
+                try {
+                    scanCtx.drawImage(captureVideo, 0, 0, scanW, scanH);
+                    const currentImageData = scanCtx.getImageData(0, 0, scanW, scanH);
+
+                    if (!lastImageData || ImageProcessor.compareDiff(lastImageData.data, currentImageData.data, scanW, scanH, isFastMode)) {
+                        const vw = captureVideo.videoWidth || 1280;
+                        const vh = captureVideo.videoHeight || 720;
+                        captureCanvas.width = vw;
+                        captureCanvas.height = vh;
+                        captureCtx.drawImage(captureVideo, 0, 0);
+
+                        if (shouldEnhance) {
+                            ImageProcessor.enhance(captureCtx, captureCanvas.width, captureCanvas.height);
+                        }
+
+                        const snap = new Snapshot(this.snapshotIdCounter++, captureCanvas, currentTime, 'youtube');
+                        this.snapshots.push(snap);
+
+                        if (this.snapshots.length === 1) this.gallery.innerHTML = '';
+                        this.gallery.appendChild(snap.renderCard());
+                        this.updateCounter();
+                    }
+
+                    lastImageData = currentImageData;
+                } catch (captureErr) {
+                    console.warn('Error en captura:', captureErr);
+                }
+
+                currentTime += step;
+                await new Promise(r => setTimeout(r, 1000));
+            }
+
+            videoTrack.stop();
+            stream.getTracks().forEach(track => track.stop());
+
+            this.finishProcessing();
+
+        } catch (err) {
+            console.error(err);
+            if (err.name === 'NotAllowedError') {
+                this.statusText.textContent = "❌ Permiso denegado. Por favor, acepta compartir la pantalla.";
+                this.statusText.style.color = 'var(--danger)';
+            } else if (err.name === 'NotFoundError') {
+                this.statusText.textContent = "❌ No se seleccionó ninguna ventana para compartir.";
+                this.statusText.style.color = 'var(--danger)';
+            } else {
+                this.statusText.textContent = "Error: " + err.message;
+                this.statusText.style.color = 'var(--danger)';
+            }
+            this.processBtn.disabled = false;
+            this.processBtn.innerHTML = "🔄 Reintentar";
+        }
+    }
+
+    captureLocalSnapshot(shouldEnhance) {
+        const captureCanvas = document.getElementById('captureCanvas');
+        captureCanvas.width = this.video.videoWidth;
+        captureCanvas.height = this.video.videoHeight;
+        const ctx = captureCanvas.getContext('2d');
+        ctx.drawImage(this.video, 0, 0);
+
+        if (shouldEnhance) {
+            ImageProcessor.enhance(ctx, captureCanvas.width, captureCanvas.height);
+        }
+
+        const snap = new Snapshot(this.snapshotIdCounter++, captureCanvas, this.video.currentTime, 'local');
+        this.snapshots.push(snap);
+
+        if (this.snapshots.length === 1) this.gallery.innerHTML = '';
+        this.gallery.appendChild(snap.renderCard());
+        this.updateCounter();
+    }
+
+    finishProcessing() {
+        this.progressBar.style.width = '100%';
+        this.statusText.textContent = "✅ ¡Análisis completado con éxito!";
+        this.statusText.style.color = 'var(--success)';
+        this.processBtn.disabled = false;
+        this.processBtn.innerHTML = "🔄 Reiniciar Análisis";
+
+        if (this.snapshots.length === 0) {
+            this.statusText.textContent = "⚠️ No se detectaron cambios significativos en el video.";
+            this.statusText.style.color = 'var(--danger)';
+        }
+    }
+
+    async downloadZip() {
+        if (this.snapshots.length === 0) return;
+
+        const zip = new JSZip();
+        const folder = zip.folder("Esquemas_Clase");
+
+        this.statusText.textContent = "📦 Generando archivo ZIP...";
+        this.downloadBtn.disabled = true;
+
+        this.snapshots.forEach((snap, index) => {
+            const nameInput = snap.sourceCanvas.parentElement.parentElement.querySelector('.name-input');
+            const fileName = (nameInput.value || `imagen_${index}`) + ".jpg";
+            const imgData = snap.sourceCanvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+            folder.file(fileName, imgData, {base64: true});
+        });
+
+        const content = await zip.generateAsync({type: "blob"});
+        saveAs(content, "Apuntes_EsquemaScan.zip");
+
+        this.statusText.textContent = "✅ Descarga iniciada.";
+        this.downloadBtn.disabled = false;
+    }
+}
+
+// Inicializar App
+const app = new App();
+</script>
+
+</body>
+</html>
+
+

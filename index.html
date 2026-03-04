@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EsquemaScan AI - Auto-Enhance Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text-main: #1e293b;
+            --text-light: #64748b;
+            --bg-glass: rgba(255, 255, 255, 0.85);
+            --card-glass: rgba(255, 255, 255, 0.95);
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #f8fafc;
+            background-image: url('https://image.qwenlm.ai/public_source/fb28c734-c342-4423-9e82-ffddbf3d6ce9/19fc6c322-1077-40ec-9e75-e8f7c792e881.png');
+            background-size: cover;
+            background-attachment: fixed;
+            background-position: center;
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .overlay {
+            background: rgba(248, 250, 252, 0.6);
+            backdrop-filter: blur(8px);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            margin-bottom: 30px;
+            background: var(--bg-glass);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        h1 { margin: 0; font-size: 2.5rem; color: var(--text-main); letter-spacing: -1px; }
+        h1 span { color: var(--primary); }
+        p.subtitle { color: var(--text-light); margin-top: 10px; font-size: 1.1rem; }
+
+        /* Dashboard Grid */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 30px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard { grid-template-columns: 1fr; }
+        }
+
+        /* Video Player */
+        .video-wrapper {
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            position: relative;
+            aspect-ratio: 16/9;
+        }
+        
+        video { width: 100%; height: 100%; object-fit: contain; }
+
+        /* Sidebar Controls */
+        .sidebar {
+            background: var(--card-glass);
+            padding: 30px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(12px);
+        }
+
+        h3 { margin-top: 0; margin-bottom: 20px; font-size: 1.25rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+
+        .control-group { margin-bottom: 25px; }
+        .control-label { display: block; font-weight: 600; margin-bottom: 10px; color: var(--text-main); }
+
+        /* Custom File Input */
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        .btn-file {
+            border: 2px dashed #cbd5e1;
+            color: var(--text-light);
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            width: 100%;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            box-sizing: border-box;
+        }
+        .btn-file:hover { border-color: var(--primary); color: var(--primary); background: #eef2ff; }
+        .file-input-wrapper input[type=file] {
+            position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+        }
+
+        /* Toggle Switch */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .toggle-desc { font-size: 0.85rem; color: var(--text-light); margin-top: 5px; }
+        
+        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc; transition: .4s; border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
+            background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* Buttons */
+        .btn-main {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); transform: translateY(-2px); }
+        .btn-success { background: var(--success); color: white; display: none; }
+        .btn-success:hover { background: #059669; transform: translateY(-2px); }
+        
+        .btn:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-top: 20px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            height: 8px;
+            overflow: hidden;
+            display: none;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #818cf8);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        #statusText { font-size: 0.9rem; text-align: center; margin-top: 8px; color: var(--text-light); font-weight: 500; }
+
+        /* Gallery */
+        .gallery-section { margin-top: 50px; }
+        .gallery-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: var(--bg-glass);
+            padding: 15px 25px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .badge {
+            background: var(--primary);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+        }
+
+        .snap-card {
+            background: var(--card-glass);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.6);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+            position: relative;
+        }
+        .snap-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        
+        .snap-card canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+        .card-actions {
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .name-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            box-sizing: border-box;
+            background: rgba(255,255,255,0.8);
+        }
+        .name-input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: var(--text-light);
+        }
+
+        .btn-delete {
+            background: transparent;
+            border: 1px solid #fee2e2;
+            color: var(--danger);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: 0.2s;
+        }
+        .btn-delete:hover { background: #fee2e2; }
+
+        /* Hidden Canvas for processing */
+        #processingCanvas { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="overlay">
+    <div class="container">
+        <header>
+            <h1>EsquemaScan <span>AI</span></h1>
+            <p class="subtitle">Transforma grabaciones de clase en apuntes visuales perfectos.</p>
+        </header>
+
+        <div class="dashboard">
+            <!-- Video Section -->
+            <div class="video-wrapper">
+                <video id="videoPlayer" controls playsinline></video>
+            </div>
+
+            <!-- Sidebar Controls -->
+            <div class="sidebar">
+                <h3>Configuración</h3>
+                
+                <div class="control-group">
+                    <label class="control-label">1. Cargar Video</label>
+                    <div class="file-input-wrapper">
+                        <div class="btn-file" id="fileNameDisplay">📂 Seleccionar Archivo de Video</div>
+                        <input type="file" id="videoInput" accept="video/*">
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label class="control-label">2. Opciones de Procesamiento</label>
+                    
+                    <div class="toggle-row">
+                        <div>
+                            <div style="font-weight: 600;">✨ Auto-Mejorar</div>
+                            <div class="toggle-desc">Aumenta contraste y escala de grises.</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="autoEnhance" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div>
+                            <div style="font-weight: 600;">⚡ Modo Rápido</div>
+                            <div class="toggle-desc">Muestreo de píxeles (menos preciso, más veloz).</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="fastMode">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <button id="processBtn" class="btn-main btn-primary" disabled>
+                    <span>🚀 Iniciar Análisis</span>
+                </button>
+                
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div id="statusText"></div>
+
+                <button id="downloadBtn" class="btn-main btn-success">
+                    <span>📦 Descargar ZIP</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="gallery-section">
+            <div class="gallery-header">
+                <h2 style="margin:0; font-size: 1.5rem;">Resultados</h2>
+                <span class="badge" id="counter">0 Capturas</span>
+            </div>
+            <div id="gallery" class="gallery">
+                <!-- Cards will be injected here -->
+                <div style="grid-column: 1/-1; text-align: center; color: #94a3b8; padding: 40px; border: 2px dashed #e2e8f0; border-radius: 12px;">
+                    Las capturas aparecerán aquí automáticamente tras el análisis.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<canvas id="processingCanvas"></canvas>
+
+<script>
+/**
+ * Lógica de Procesamiento de Imagen Optimizada
+ */
+class ImageProcessor {
+    // Mejora de contraste y conversión a escala de grises
+    static enhance(ctx, w, h) {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const contrast = 1.5; // Contraste más agresivo para pizarras
+        const factor = (259 * (contrast * 256 + 255)) / (255 * (259 - contrast * 256));
+
+        for (let i = 0; i < d.length; i += 4) {
+            // Luminosidad
+            const gray = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+            // Aplicar contraste
+            const color = factor * (gray - 128) + 128;
+            d[i] = d[i+1] = d[i+2] = Math.max(0, Math.min(255, color));
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Comparación optimizada (muestreo)
+    static compareDiff(ctx1, ctx2, width, height, isFastMode) {
+        const data1 = ctx1.getImageData(0, 0, width, height).data;
+        const data2 = ctx2.getImageData(0, 0, width, height).data;
+        
+        let diff = 0;
+        let samples = 0;
+        const step = isFastMode ? 8 : 4; // Saltar píxeles para velocidad
+
+        for (let i = 0; i < data1.length; i += 4 * step) {
+            // Comparar solo el canal rojo (suficiente para detección de movimiento general)
+            const rDiff = Math.abs(data1[i] - data2[i]);
+            if (rDiff > 20) diff++; // Umbral por píxel
+            samples++;
+        }
+
+        return (diff / samples) > 0.15; // 15% de píxeles cambiados significativamente
+    }
+}
+
+/**
+ * Clase Snapshot (Captura)
+ */
+class Snapshot {
+    constructor(id, video, time, shouldEnhance) {
+        this.id = id;
+        this.time = time;
+        this.canvas = document.createElement('canvas');
+        this.canvas.width = video.videoWidth;
+        this.canvas.height = video.videoHeight;
+        this.ctx = this.canvas.getContext('2d');
+        
+        this.ctx.drawImage(video, 0, 0);
+        if (shouldEnhance) ImageProcessor.enhance(this.ctx, this.canvas.width, this.canvas.height);
+    }
+
+    renderCard() {
+        const div = document.createElement('div');
+        div.className = 'snap-card';
+        div.dataset.id = this.id;
+        
+        const timeStr = new Date(this.time * 1000).toISOString().substr(14, 5);
+        
+        div.innerHTML = `
+            <div class="canvas-wrapper"></div>
+            <div class="card-actions">
+                <input type="text" class="name-input" value="Apunte_${timeStr}" placeholder="Nombre del archivo">
+                <div class="card-meta">
+                    <span>⏱ ${timeStr}</span>
+                    <button class="btn-delete" onclick="app.deleteSnapshot(${this.id})">🗑 Eliminar</button>
+                </div>
+            </div>
+        `;
+        
+        div.querySelector('.canvas-wrapper').appendChild(this.canvas);
+        return div;
+    }
+}
+
+/**
+ * Controlador Principal de la Aplicación
+ */
+class App {
+    constructor() {
+        this.video = document.getElementById('videoPlayer');
+        this.gallery = document.getElementById('gallery');
+        this.processBtn = document.getElementById('processBtn');
+        this.downloadBtn = document.getElementById('downloadBtn');
+        this.progressBar = document.getElementById('progressBar');
+        this.progressContainer = document.getElementById('progressContainer');
+        this.statusText = document.getElementById('statusText');
+        this.counter = document.getElementById('counter');
+        this.fileNameDisplay = document.getElementById('fileNameDisplay');
+        
+        this.snapshots = [];
+        this.snapshotIdCounter = 0;
+        
+        this.initListeners();
+    }
+
+    initListeners() {
+        document.getElementById('videoInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                this.fileNameDisplay.textContent = `📄 ${file.name}`;
+                this.fileNameDisplay.style.borderColor = 'var(--primary)';
+                this.fileNameDisplay.style.color = 'var(--primary)';
+                this.video.src = URL.createObjectURL(file);
+                this.processBtn.disabled = false;
+                this.resetGallery();
+            }
+        });
+
+        this.processBtn.addEventListener('click', () => this.startProcessing());
+        this.downloadBtn.addEventListener('click', () => this.downloadZip());
+    }
+
+    resetGallery() {
+        this.snapshots = [];
+        this.gallery.innerHTML = `
+            <div style="grid-column: 1/-1; text-align: center; color: #94a3b8; padding: 40px; border: 2px dashed #e2e8f0; border-radius: 12px;">
+                Esperando análisis...
+            </div>`;
+        this.counter.textContent = "0 Capturas";
+        this.downloadBtn.style.display = 'none';
+    }
+
+    deleteSnapshot(id) {
+        const index = this.snapshots.findIndex(s => s.id === id);
+        if (index > -1) {
+            this.snapshots.splice(index, 1);
+            const card = document.querySelector(`.snap-card[data-id="${id}"]`);
+            if (card) card.remove();
+            this.updateCounter();
+            if (this.snapshots.length === 0) this.resetGallery();
+        }
+    }
+
+    updateCounter() {
+        this.counter.textContent = `${this.snapshots.length} Capturas`;
+        if (this.snapshots.length > 0) {
+            this.downloadBtn.style.display = 'flex';
+        }
+    }
+
+    async startProcessing() {
+        if (!this.video.src) return;
+        
+        this.resetGallery();
+        this.processBtn.disabled = true;
+        this.processBtn.innerHTML = "⏳ Procesando...";
+        this.progressContainer.style.display = 'block';
+        this.statusText.textContent = "Iniciando motor de análisis...";
+
+        const isFastMode = document.getElementById('fastMode').checked;
+        const shouldEnhance = document.getElementById('autoEnhance').checked;
+        
+        // Configurar canvas de escaneo (baja resolución para velocidad)
+        const scanCanvas = document.getElementById('processingCanvas');
+        const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+        const scanW = 160; 
+        const scanH = 90;
+        scanCanvas.width = scanW;
+        scanCanvas.height = scanH;
+
+        let lastImageData = null;
+        const duration = this.video.duration;
+        const step = 1.5; // Segundos entre chequeos
+
+        try {
+            for (let t = 0; t < duration; t += step) {
+                // Actualizar UI
+                const percent = Math.min(100, (t / duration) * 100);
+                this.progressBar.style.width = `${percent}%`;
+                this.statusText.textContent = `Analizando segundo ${Math.floor(t)} de ${Math.floor(duration)}...`;
+
+                // Seek video
+                this.video.currentTime = t;
+                await new Promise(resolve => this.video.onseeked = resolve);
+
+                // Draw to small canvas
+                scanCtx.drawImage(this.video, 0, 0, scanW, scanH);
+                const currentImageData = scanCtx.getImageData(0, 0, scanW, scanH);
+
+                // Compare
+                if (!lastImageData || ImageProcessor.compareDiff(
+                    { getImageData: () => lastImageData }, 
+                    { getImageData: () => currentImageData }, 
+                    scanW, scanH, isFastMode
+                )) {
+                    this.captureSnapshot(shouldEnhance);
+                }
+
+                lastImageData = currentImageData;
+                
+                // Pequeña pausa para no congelar UI completamente
+                await new Promise(r => setTimeout(r, 10));
+            }
+
+            this.finishProcessing();
+        } catch (err) {
+            console.error(err);
+            this.statusText.textContent = "Error durante el procesamiento.";
+            this.processBtn.disabled = false;
+            this.processBtn.innerHTML = "⚠️ Reintentar";
+        }
+    }
+
+    captureSnapshot(shouldEnhance) {
+        const snap = new Snapshot(this.snapshotIdCounter++, this.video, this.video.currentTime, shouldEnhance);
+        this.snapshots.push(snap);
+        
+        // Si es la primera, limpiar mensaje de espera
+        if (this.snapshots.length === 1) this.gallery.innerHTML = '';
+        
+        this.gallery.appendChild(snap.renderCard());
+        this.updateCounter();
+        
+        // Scroll suave hacia la nueva imagen
+        const card = this.gallery.lastElementChild;
+        card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+
+    finishProcessing() {
+        this.progressBar.style.width = '100%';
+        this.statusText.textContent = "✅ ¡Análisis completado con éxito!";
+        this.processBtn.disabled = false;
+        this.processBtn.innerHTML = "🔄 Reiniciar Análisis";
+        
+        if (this.snapshots.length === 0) {
+            this.statusText.textContent = "⚠️ No se detectaron cambios significativos en el video.";
+        }
+    }
+
+    async downloadZip() {
+        if (this.snapshots.length === 0) return;
+
+        const zip = new JSZip();
+        const folder = zip.folder("Esquemas_Clase");
+
+        this.statusText.textContent = "📦 Generando archivo ZIP...";
+        this.downloadBtn.disabled = true;
+
+        this.snapshots.forEach((snap, index) => {
+            const nameInput = snap.canvas.parentElement.parentElement.querySelector('.name-input');
+            const fileName = (nameInput.value || `imagen_${index}`) + ".jpg";
+            const imgData = snap.canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+            folder.file(fileName, imgData, {base64: true});
+        });
+
+        const content = await zip.generateAsync({type: "blob"});
+        saveAs(content, "Apuntes_EsquemaScan.zip");
+
+        this.statusText.textContent = "✅ Descarga iniciada.";
+        this.downloadBtn.disabled = false;
+    }
+}
+
+// Inicializar App
+const app = new App();
+</script>
+
+</body>
+</html>
+
